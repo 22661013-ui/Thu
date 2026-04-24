@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>XuBi Fashion Store - Final Security</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        :root { --primary: #2196F3; --success: #4CAF50; --bg: #f0f2f5; }
+        body { font-family: 'Segoe UI', Tahoma, sans-serif; margin: 0; background: var(--bg); display: flex; justify-content: center; }
+        .app-container { width: 100%; max-width: 450px; background: white; min-height: 100vh; position: relative; box-shadow: 0 0 20px rgba(0,0,0,0.1); }
+        
+        /* Màn hình Đăng nhập phủ kín */
+        #auth-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%; 
+            background: white; z-index: 9999; display: flex; flex-direction: column;
+            align-items: center; justify-content: center; padding: 25px; box-sizing: border-box;
+        }
+        .auth-card { width: 100%; max-width: 350px; text-align: center; }
+        .logo-large { font-size: 42px; font-weight: 800; color: var(--primary); margin-bottom: 10px; }
+        
+        #main-content { display: none; }
+
+        /* Form styling */
+        .form-group { margin-bottom: 15px; text-align: left; }
+        .form-group label { font-size: 13px; color: #666; margin-bottom: 5px; display: block; }
+        .form-group input { width: 100%; padding: 14px; border: 1px solid #ddd; border-radius: 10px; box-sizing: border-box; font-size: 15px; }
+        .btn { width: 100%; padding: 14px; border: none; border-radius: 10px; font-weight: bold; cursor: pointer; margin-bottom: 10px; font-size: 16px; transition: 0.3s; }
+        .btn-login { background: var(--primary); color: white; }
+        .btn-reg { background: #fff; color: var(--success); border: 2px solid var(--success); }
+        .btn:active { transform: scale(0.98); }
+
+        /* Giao diện chính */
+        header { padding: 15px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #eee; sticky: top; background: white; }
+        .product-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; padding: 15px; }
+        .product-card { border: 1px solid #f0f0f0; border-radius: 12px; overflow: hidden; background: white; }
+        .product-card img { width: 100%; height: 160px; object-fit: cover; }
+        .add-btn { background: var(--primary); color: white; border: none; padding: 10px; border-radius: 8px; width: 100%; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+<div id="auth-overlay">
+    <div class="auth-card">
+        <div class="logo-large">XuBi</div>
+        <p style="color: #888; margin-bottom: 30px;">Mua sắm thời trang cao cấp</p>
+        
+        <div class="form-group">
+            <label>Email (bắt buộc @gmail.com)</label>
+            <input type="email" id="email" placeholder="vi-du@gmail.com">
+        </div>
+        <div class="form-group">
+            <label>Mật khẩu</label>
+            <input type="password" id="password" placeholder="••••••••">
+        </div>
+        
+        <button class="btn btn-login" onclick="handleLogin()">Đăng Nhập</button>
+        <div style="margin: 10px 0; color: #ccc;">──────── hoặc ────────</div>
+        <button class="btn btn-reg" onclick="handleRegister()">Tạo Tài Khoản Mới</button>
+        
+        <p style="font-size: 12px; color: #999; margin-top: 20px;">* Bạn cần đăng ký trước khi đăng nhập</p>
+    </div>
+</div>
+
+<div id="main-content" class="app-container">
+    <header>
+        <div style="font-size: 13px;">
+            <i class="fa fa-user"></i> <span id="user-tag"></span> | 
+            <a href="#" onclick="handleLogout()" style="color:red; text-decoration:none">Thoát</a>
+        </div>
+        <div style="font-weight: 900; font-size: 20px;">XuBi Store</div>
+        <div onclick="alert('Giỏ hàng đang được cập nhật!')"><i class="fa fa-shopping-bag fa-lg"></i></div>
+    </header>
+
+    <div class="product-grid" id="grid"></div>
+</div>
+
+<script>
+    const products = [
+        { id: 1, name: "Bộ ngủ đũi Bông Mây", price: "70.000đ", img: "https://down-vn.img.susercontent.com/file/vn-11134207-7qukw-lgv8o163u89f5d" },
+        { id: 2, name: "Đầm Lông Vũ dáng dài", price: "129.000đ", img: "https://down-vn.img.susercontent.com/file/vn-11134207-7r98o-llv8p68u5u7f5c" },
+        { id: 3, name: "Đầm Baby Doll xinh", price: "89.000đ", img: "https://down-vn.img.susercontent.com/file/vn-11134207-7qukw-lgv8o163u89f5d" },
+        { id: 4, name: "Đầm Body len cao cấp", price: "105.000đ", img: "https://down-vn.img.susercontent.com/file/vn-11134207-7qukw-lgv8o163u89f5d" }
+    ];
+
+    let users = JSON.parse(localStorage.getItem('xubi_database')) || [];
+
+    // KIỂM TRA ĐĂNG KÝ
+    function handleRegister() {
+        const e = document.getElementById('email').value.trim().toLowerCase();
+        const p = document.getElementById('password').value;
+
+        // Bắt buộc đuôi @gmail.com
+        if (!e.endsWith("@gmail.com")) {
+            alert("Lỗi: Email phải có định dạng @gmail.com");
+            return;
+        }
+        if (p.length < 4) {
+            alert("Mật khẩu phải ít nhất 4 ký tự!");
+            return;
+        }
+        if (users.find(u => u.email === e)) {
+            alert("Tài khoản này đã tồn tại!");
+            return;
+        }
+
+        // Lưu vào "Database" ảo
+        users.push({email: e, password: p});
+        localStorage.setItem('xubi_database', JSON.stringify(users));
+        alert("Đăng ký THÀNH CÔNG! Bây giờ bạn có thể Đăng nhập.");
+    }
+
+    // KIỂM TRA ĐĂNG NHẬP
+    function handleLogin() {
+        const e = document.getElementById('email').value.trim().toLowerCase();
+        const p = document.getElementById('password').value;
+
+        const foundUser = users.find(u => u.email === e && u.password === p);
+
+        if (foundUser) {
+            sessionStorage.setItem('isLoggedIn', 'true');
+            sessionStorage.setItem('userEmail', e);
+            showMainPage();
+        } else {
+            alert("Đăng nhập thất bại! Vui lòng kiểm tra lại hoặc Đăng ký tài khoản mới.");
+        }
+    }
+
+    function showMainPage() {
+        document.getElementById('auth-overlay').style.display = 'none';
+        document.getElementById('main-content').style.display = 'block';
+        document.getElementById('user-tag').innerText = sessionStorage.getItem('userEmail');
+        
+        document.getElementById('grid').innerHTML = products.map(p => `
+            <div class="product-card">
+                <img src="${p.img}">
+                <div style="padding:10px">
+                    <div style="font-size:13px; height:35px; overflow:hidden">${p.name}</div>
+                    <div style="color:var(--primary); font-weight:bold; margin:5px 0">${p.price}</div>
+                    <button class="add-btn">Thêm vào giỏ</button>
+                </div>
+            </div>
+        `).join('');
+    }
+
+    function handleLogout() {
+        sessionStorage.clear();
+        location.reload();
+    }
+
+    // Tự động vào nếu đã login trong phiên làm việc
+    if (sessionStorage.getItem('isLoggedIn') === 'true') {
+        showMainPage();
+    }
+</script>
+</body>
+</html>
